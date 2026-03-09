@@ -1,30 +1,15 @@
-// ===================== INCLUSÃO DE BIBLIOTECAS =====================
-
-// Biblioteca para controlar teclado matricial (keypad)
-#include <Keypad.h>        
-
-// Biblioteca de comunicação I2C
-#include <Wire.h> 
-
-// Biblioteca de comunicação SPI (usada pelo RFID)
-#include <SPI.h> 
-
-// Biblioteca para módulo leitor RFID RC522
-#include <MFRC522.h> 
-
-// Biblioteca para controle do display LCD
+// ===== BIBLIOTECAS =====
+#include <Keypad.h>
+#include <Wire.h>
+#include <SPI.h>
+#include <MFRC522.h>
 #include <LiquidCrystal.h>
 
 
-// ===================== DEFINIÇÃO DE PINOS =====================
-
-// Pino do botão que abre/fecha manualmente a porta
+// ===== PINOS =====
 #define pinbot 20
-
-// Pino do relé que controla a trava elétrica
 #define rele 10
 
-// Pinos usados pelo display LCD
 #define RS 14
 #define E 15
 #define DB4 16
@@ -32,255 +17,164 @@
 #define DB6 18
 #define DB7 19
 
-// Pinos do módulo RFID
-#define SS_PIN 9 
-#define RST_PIN 8 
+#define SS_PIN 9
+#define RST_PIN 8
 
 
-// ===================== OBJETOS DOS DISPOSITIVOS =====================
-
-// Cria o objeto do LCD indicando os pinos conectados
+// ===== OBJETOS =====
 LiquidCrystal myLCD(RS,E,DB4,DB5,DB6,DB7);
-
-// Cria o objeto do leitor RFID
 MFRC522 rfid(SS_PIN, RST_PIN);
 
 
-// ===================== CONFIGURAÇÃO DA SENHA =====================
-
-// Senha usada no teclado
-char* password = "123";    
-
-// Variável que controla posição da senha digitada
-int position = 0;          
+// ===== SENHA =====
+char* password = "123";
+int position = 0;
 
 
-// ===================== CONFIGURAÇÃO DO TECLADO MATRICIAL =====================
+// ===== TECLADO =====
+const byte ROWS = 4;
+const byte COLS = 4;
 
-// Quantidade de linhas do teclado
-const byte ROWS = 4;      
-
-// Quantidade de colunas do teclado
-const byte COLS = 4;       
-
-// Mapa de teclas do teclado matricial
-char keys[ROWS][COLS] = {  
+char keys[ROWS][COLS] = {
 {'1','2','3','A'},
 {'4','5','6','B'},
 {'7','8','9','C'},
 {'*','0','#','D'}
 };
 
+byte colPins[COLS] = {7,6,5,4};
+byte rowPins[ROWS] = {3,2,1,0};
 
-// Pinos conectados às colunas do teclado
-byte colPins[COLS] = { 7,6,5,4 }; 
-
-// Pinos conectados às linhas do teclado
-byte rowPins[ROWS] = { 3,2,1,0 }; 
+Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 
 
-// Cria o objeto keypad com o mapa e os pinos
-Keypad keypad = Keypad( makeKeymap(keys), rowPins, colPins, ROWS, COLS );
+// ===== LEDS E CONTROLE =====
+int ledVermelho = A1;
+int ledVerde = A2;
 
-
-// ===================== LEDS E CONTROLE =====================
-
-// LED vermelho (porta fechada ou erro)
-int ledVermelho = A1;              
-
-// LED verde (porta aberta)
-int ledVerde = A2;                 
-
-// Variável que guarda se a porta está aberta ou fechada
-int on=0;
-
-// Variável que lê o estado do botão
+int on = 0;
 int estadobot = 0;
 
 
-// ===================== FUNÇÃO SETUP =====================
-
+// ===== SETUP =====
 void setup(){
 
-// Inicializa LCD com 16 colunas e 2 linhas
 myLCD.begin(16,2);
 
-// Inicializa comunicação I2C
-Wire.begin(); 
-
-// Inicializa comunicação SPI
-SPI.begin(); 
-
-// Inicializa módulo RFID
+Wire.begin();
+SPI.begin();
 rfid.PCD_Init();
 
-// Define LEDs como saída
-pinMode(ledVermelho, OUTPUT);    
-pinMode(ledVerde, OUTPUT);  
-
-// Define relé como saída
+pinMode(ledVermelho, OUTPUT);
+pinMode(ledVerde, OUTPUT);
 pinMode(rele,OUTPUT);
-
-// Define botão como entrada
 pinMode(pinbot,INPUT);
 
-// Inicialmente apaga LEDs
-digitalWrite(ledVerde, LOW); 
-digitalWrite(ledVermelho, LOW);      
+digitalWrite(ledVerde, LOW);
+digitalWrite(ledVermelho, LOW);
 
-// Inicia o sistema com porta trancada
-setLocked(true);                 
+setLocked(true);
 }
 
 
-// ===================== LOOP PRINCIPAL =====================
-
+// ===== LOOP PRINCIPAL =====
 void loop(){
 
-// Lê estado do botão
-estadobot=digitalRead(pinbot);
+estadobot = digitalRead(pinbot);
 
-// Se botão for pressionado
-if (estadobot == HIGH) {    
+if (estadobot == HIGH){
 
-// Alterna estado da porta
-if(on==1){
-on=0;
-}
-else{
-on=1;
-}
+if(on==1){ on=0; }
+else{ on=1; }
 
-// Se porta estiver aberta
-if (on == 1) {    
+if (on == 1){
 
-// Ativa relé (abre porta)
-digitalWrite(rele, HIGH); 
+digitalWrite(rele, HIGH);
 
-// Mostra mensagem no LCD
 myLCD.clear();
-myLCD.setCursor(2, 0);  
+myLCD.setCursor(2,0);
 myLCD.print("PORTA ABERTA");
-myLCD.setCursor(0, 1);
-myLCD.print("A 0U B P/ FECHAR"); 
+myLCD.setCursor(0,1);
+myLCD.print("A OU B P/FECHAR");
 }
 
-// Se porta estiver fechada
-else {
+else{
 
 digitalWrite(rele, LOW);
 
-// Mensagem no LCD
 myLCD.clear();
-myLCD.setCursor(3, 0);
+myLCD.setCursor(3,0);
 myLCD.print("PARA ABRIR");
-
-myLCD.setCursor(0, 1);
+myLCD.setCursor(0,1);
 myLCD.print("SENHA OU CARTAO");
 }
+}
+
+delay(100);
+
+leituraRfid();
+
+char key = keypad.getKey();
+
+if (key == 'A' || key == 'B'){
+position = 0;
+setLocked(true);
+}
+
+if (key == password[position]){
+position++;
+}
+
+if (position == 3){
+setLocked(false);
 }
 
 delay(100);
 }
 
 
-// Chama função que verifica leitura de cartão RFID
-leituraRfid();
+// ===== CONTROLE DA PORTA =====
+void setLocked(int locked){
 
+if (locked){
 
-// Lê tecla pressionada no teclado
-char key = keypad.getKey();
-
-
-// Se apertar A ou B fecha o sistema
-if (key == 'A' || key == 'B') {  
-
-position = 0;                
-setLocked(true);             
-}
-
-
-// Verifica se tecla digitada corresponde à senha
-if (key == password[position]){    
-
-position ++;                
-}
-
-
-// Se digitou os 3 números da senha corretamente
-if (position == 3){                
-
-setLocked(false);   
-}
-
-delay(100);                         
-}
-
-
-// ===================== FUNÇÃO QUE TRAVA OU DESTRAVA =====================
-
-void setLocked(int locked){         
-
-// Se estiver travado
-if (locked){                        
-
-// Liga LED vermelho
-digitalWrite(ledVermelho, HIGH); 
-
-// Desliga relé
+digitalWrite(ledVermelho, HIGH);
 digitalWrite(rele,LOW);
 
-
-// Mostra mensagem no LCD
 myLCD.clear();
-myLCD.setCursor(3, 0);
+myLCD.setCursor(3,0);
 myLCD.print("PARA ABRIR");
-
-myLCD.setCursor(0, 1);
+myLCD.setCursor(0,1);
 myLCD.print("SENHA OU CARTAO");
 
-delay(3000); 
-
-// Desliga LED vermelho
+delay(3000);
 digitalWrite(ledVermelho, LOW);
 }
 
-// Se estiver destravado
-else{                                
+else{
 
-// Liga LED verde
 digitalWrite(ledVerde, HIGH);
-
-// Liga relé (abre porta)
 digitalWrite(rele,HIGH);
 
-// Mostra mensagem
 myLCD.clear();
-myLCD.setCursor(2, 0);  
+myLCD.setCursor(2,0);
 myLCD.print("PORTA ABERTA");
-myLCD.setCursor(0, 1);
-myLCD.print("A 0U B P/ FECHAR");
+myLCD.setCursor(0,1);
+myLCD.print("A OU B P/FECHAR");
 
-delay(3000); 
-
-// Desliga LED verde
+delay(3000);
 digitalWrite(ledVerde, LOW);
-
 }
 }
 
 
-// ===================== FUNÇÃO DE LEITURA RFID =====================
-
+// ===== LEITURA RFID =====
 void leituraRfid(){
 
-// Verifica se tem cartão presente
-if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) 
-return; 
+if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial())
+return;
 
-
-// Cria string com ID do cartão
-String strID = ""; 
+String strID = "";
 
 for (byte i = 0; i < 4; i++) {
 
@@ -290,66 +184,49 @@ String(rfid.uid.uidByte[i], HEX) +
 (i!=3 ? ":" : "");
 }
 
-// Converte para letras maiúsculas
 strID.toUpperCase();
 
 
-// ===================== CARTÃO AUTORIZADO =====================
-
-// Se o ID do cartão for autorizado
+// ===== CARTÃO AUTORIZADO =====
 if (strID.indexOf("33:9A:1D:19") >= 0) {
 
-// Abre porta
-digitalWrite(rele,HIGH); 
-
-// Liga LED verde
+digitalWrite(rele,HIGH);
 digitalWrite(ledVerde, HIGH);
 
-// Mostra mensagem
 myLCD.clear();
-myLCD.setCursor(2, 0);
+myLCD.setCursor(2,0);
 myLCD.print("PORTA ABERTA");
+myLCD.setCursor(0,1);
+myLCD.print("A OU B P/FECHAR");
 
-myLCD.setCursor(0, 1);
-myLCD.print("A OU B P/ FECHAR");
-
-delay(3000); 
-
+delay(3000);
 digitalWrite(ledVerde, LOW);
 }
 
 
-// ===================== CARTÃO NÃO AUTORIZADO =====================
+// ===== CARTÃO INVÁLIDO =====
+else{
 
-else{ 
+digitalWrite(ledVermelho, HIGH);
 
-// Liga LED vermelho
-digitalWrite(ledVermelho, HIGH); 
-
-// Mostra erro no LCD
 myLCD.clear();
-myLCD.setCursor(0, 0);
+myLCD.setCursor(0,0);
 myLCD.print("CARTAO INVALIDO");
-
-myLCD.setCursor(0, 1);
+myLCD.setCursor(0,1);
 myLCD.print("TENTE NOVAMENTE");
 
-delay(3000); 
+delay(3000);
 
-digitalWrite(ledVermelho, LOW); 
+digitalWrite(ledVermelho, LOW);
 
-// Volta para tela inicial
 myLCD.clear();
-myLCD.setCursor(3, 0);
+myLCD.setCursor(3,0);
 myLCD.print("PARA ABRIR");
-
-myLCD.setCursor(0, 1);
+myLCD.setCursor(0,1);
 myLCD.print("SENHA OU CARTAO");
 }
 
-
-// Para comunicação com cartão
-rfid.PICC_HaltA(); 
-rfid.PCD_StopCrypto1(); 
+rfid.PICC_HaltA();
+rfid.PCD_StopCrypto1();
 
 }
